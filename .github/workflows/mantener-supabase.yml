@@ -1,0 +1,65 @@
+# Mantiene despierto el proyecto de Supabase.
+#
+# En el plan gratuito, Supabase PAUSA el proyecto si pasa 7 días sin
+# actividad. Pausado, la web no puede iniciar sesión ni cargar tarjetas, y el
+# dominio xxxx.supabase.co deja de existir hasta que se restaura a mano desde
+# el panel. Ya pasó una vez, en diciembre de 2026.
+#
+# Este workflow hace una lectura real a la base de datos cada 3 días. Así
+# nunca se llega a los 7. Usa la clave anon de frontend/.env.production, que
+# ya es pública (va dentro de la web), así que no necesita ningún secreto.
+# La lectura pasa por RLS como la de cualquier visitante sin sesión: no ve
+# ningún dato, pero cuenta como actividad.
+#
+# Si la llamada falla, el workflow sale en rojo y GitHub manda un correo.
+# Así hace también de alarma por si el proyecto se ha caído o pausado.
+#
+# ⚠️ OJO: GitHub DESACTIVA los workflows programados de un repo público si
+#    el repo pasa 60 días sin ningún commit. Avisa por correo antes. Si pasa,
+#    vuelve a activarlo en Actions → «Mantener · Supabase despierto» →
+#    «Enable workflow», o haz cualquier commit.
+#
+# Se puede lanzar a mano desde Actions → «Run workflow» para probarlo.
+name: Mantener · Supabase despierto
+
+on:
+  schedule:
+    # A las 09:17 UTC de los días 1, 4, 7, 10… de cada mes (máximo 3 días
+    # entre una y otra, también al cambiar de mes). El minuto 17 es para no
+    # caer en la hora en punto, cuando GitHub va más cargado y se retrasa.
+    - cron: '17 9 */3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  despertar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Consultar la base de datos
+        run: |
+          set -a
+          . frontend/.env.production
+          set +a
+
+          # Hasta 3 intentos, por si justo coincide con un fallo pasajero.
+          for intento in 1 2 3; do
+            codigo=$(curl -s -o respuesta.txt -w '%{http_code}' \
+              "$VITE_SUPABASE_URL/rest/v1/perfiles?select=id&limit=1" \
+              -H "apikey: $VITE_SUPABASE_ANON_KEY" \
+              -H "Authorization: Bearer $VITE_SUPABASE_ANON_KEY" || echo 000)
+
+            if [ "$codigo" = "200" ]; then
+              echo "Supabase responde (HTTP 200). Actividad registrada."
+              exit 0
+            fi
+            echo "Intento $intento: HTTP $codigo"
+            sleep 20
+          done
+
+          echo "::error::Supabase no responde (HTTP $codigo). Mira en el panel si el proyecto está pausado."
+          head -c 500 respuesta.txt
+          exit 1

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { supabase, subirFoto } from '../lib/supabase'
 import { LIMITE_RESUMEN, contrasenaValida, esSanitario, telefonoValido, unidadPrecio, unidadSugerida } from '../lib/constantes'
@@ -8,6 +8,7 @@ import SelectorIdioma from '../components/SelectorIdioma'
 import SelectorUbicacion from '../components/SelectorUbicacion'
 import SelectorServicio from '../components/SelectorServicio'
 import SubirFoto from '../components/SubirFoto'
+import Captcha, { CAPTCHA_ACTIVO } from '../components/Captcha'
 import { useIdioma } from '../lib/i18n'
 import '../styles/auth.css'
 
@@ -30,6 +31,8 @@ export default function Registro() {
   const [error, setError] = useState('')
   const [hecho, setHecho] = useState(false)   // alta creada, falta confirmar el correo
   const [loading, setLoading] = useState(false)
+  const [vale, setVale] = useState(null)
+  const captcha = useRef(null)
   const navigate = useNavigate()
   const { t } = useIdioma()
 
@@ -82,6 +85,7 @@ export default function Registro() {
       email: datos.email.trim(),
       password: datos.password,
       options: {
+        captchaToken: vale ?? undefined,
         data: {
           rol,
           nombre: datos.nombre.trim(),
@@ -99,6 +103,7 @@ export default function Registro() {
     if (errorAlta) {
       setError(mensajeError(errorAlta, t))
       setLoading(false)
+      captcha.current?.reiniciar()   // cada vale vale para un solo intento
       return
     }
 
@@ -273,7 +278,8 @@ export default function Registro() {
             </span>
           </label>
 
-          <button type="submit" disabled={loading || !acepto}>
+          <Captcha ref={captcha} onVale={setVale} onError={() => setError(t('errCaptcha'))} />
+          <button type="submit" disabled={loading || !acepto || (CAPTCHA_ACTIVO && !vale)}>
             {loading ? t('creandoCuenta') : t('crearCuenta')}
           </button>
         </form>

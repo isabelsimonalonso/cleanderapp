@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { DOMINIO_INTERNO, CATEGORIAS, GRUPOS_SERVICIOS, PROVINCIAS_ES } from '../lib/constantes'
 import { mensajeError } from '../lib/errores'
 import Logo from '../components/Logo'
+import Captcha, { CAPTCHA_ACTIVO } from '../components/Captcha'
 import SelectorIdioma from '../components/SelectorIdioma'
 import { useIdioma } from '../lib/i18n'
 import '../styles/auth.css'
@@ -13,6 +14,8 @@ export default function Login() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [vale, setVale] = useState(null)
+  const captcha = useRef(null)
   const navigate = useNavigate()
   const { t } = useIdioma()
 
@@ -29,11 +32,13 @@ export default function Login() {
     const { error: errorLogin } = await supabase.auth.signInWithPassword({
       email: correo,
       password,
+      options: { captchaToken: vale ?? undefined },
     })
 
     if (errorLogin) {
       setError(mensajeError(errorLogin, t))
       setLoading(false)
+      captcha.current?.reiniciar()   // cada vale vale para un solo intento
       return
     }
 
@@ -88,7 +93,8 @@ export default function Login() {
             onChange={(e) => setPassword(e.target.value)}
             required
           />
-          <button type="submit" disabled={loading}>
+          <Captcha ref={captcha} onVale={setVale} onError={() => setError(t('errCaptcha'))} />
+          <button type="submit" disabled={loading || (CAPTCHA_ACTIVO && !vale)}>
             {loading ? t('cargando') : t('entrar')}
           </button>
         </form>

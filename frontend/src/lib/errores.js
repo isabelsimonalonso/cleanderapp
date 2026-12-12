@@ -12,6 +12,7 @@ const PATRONES = [
   // Este no viene de Supabase: lo lanzamos nosotros al subir una foto que
   // el navegador no ha sabido encoger y que el almacén va a rechazar.
   [/foto-sin-encoger/,                  'errFotoNoEncoge'],
+  [/captcha/i,                          'errCaptcha'],
   [/invalid login credentials/i,        'credencialesMal'],
   [/email not confirmed/i,              'errSinConfirmar'],
   [/already registered|already exists/i,'errCorreoUsado'],

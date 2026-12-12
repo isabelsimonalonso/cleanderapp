@@ -671,3 +671,9 @@
   .auth-box h1 { font-size: 20px; margin-bottom: 4px; }
   .auth-alta { margin-top: 10px; padding-top: 9px; }
 }
+
+/* Captcha de Cloudflare (components/Captcha.jsx). Casi siempre está vacío,
+   porque solo enseña la casilla cuando duda: sin hueco hasta entonces. */
+.captcha:not(:empty) {
+  margin: 4px 0 12px;
+}

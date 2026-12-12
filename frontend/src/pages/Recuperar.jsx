@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { mensajeError } from '../lib/errores'
 import Logo from '../components/Logo'
+import Captcha, { CAPTCHA_ACTIVO } from '../components/Captcha'
 import SelectorIdioma from '../components/SelectorIdioma'
 import { useIdioma } from '../lib/i18n'
 import '../styles/auth.css'
@@ -20,6 +21,8 @@ export default function Recuperar({ caducado = false }) {
   const [enviado, setEnviado] = useState(false)
   const [error, setError] = useState(caducado ? t('errEnlaceCaducado') : '')
   const [enviando, setEnviando] = useState(false)
+  const [vale, setVale] = useState(null)
+  const captcha = useRef(null)
 
   const enviar = async (e) => {
     e.preventDefault()
@@ -32,10 +35,17 @@ export default function Recuperar({ caducado = false }) {
 
     const { error: errorEnvio } = await supabase.auth.resetPasswordForEmail(
       email.trim(),
-      { redirectTo: destino }
+      { redirectTo: destino, captchaToken: vale ?? undefined }
     )
 
     setEnviando(false)
+    captcha.current?.reiniciar()   // cada vale vale para un solo intento
+
+    // Un captcha rechazado tampoco revela nada sobre la cuenta.
+    if (errorEnvio && /captcha/i.test(errorEnvio.message)) {
+      setError(mensajeError(errorEnvio, t))
+      return
+    }
 
     // Solo delatamos los fallos que no revelan nada, como el límite de envíos.
     if (errorEnvio && /rate limit|too many|for security purposes/i.test(errorEnvio.message)) {
@@ -76,7 +86,8 @@ export default function Recuperar({ caducado = false }) {
                 onChange={(e) => setEmail(e.target.value)}
                 required
               />
-              <button type="submit" disabled={enviando}>
+              <Captcha ref={captcha} onVale={setVale} onError={() => setError(t('errCaptcha'))} />
+              <button type="submit" disabled={enviando || (CAPTCHA_ACTIVO && !vale)}>
                 {enviando ? t('enviando') : t('enviarEnlace')}
               </button>
             </form>
